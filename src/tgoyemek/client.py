@@ -1,0 +1,82 @@
+"""HTTP client for the Trendyol GO consumer API (``api.tgoapis.com``).
+
+The API is a set of bearer-authenticated JSON microservices keyed by path prefix
+(``web-discovery-…``, ``web-restaurant-…``, ``web-user-…``, ``web-checkout-…``).
+Only ``Authorization: Bearer <jwt>`` is required; the token captured from the web
+app is long-lived (~years).
+"""
+
+from __future__ import annotations
+
+import httpx
+
+from .models import Address, RestaurantDetail, RestaurantList, _DetailEnvelope
+
+BASE_URL = "https://api.tgoapis.com"
+
+DISCOVERY = "web-discovery-apidiscovery-santral"
+RESTAURANT = "web-restaurant-apirestaurant-santral"
+ADDRESS = "web-user-apimemberaddress-santral"
+
+
+class TgoError(RuntimeError):
+    pass
+
+
+class TgoClient:
+    def __init__(self, token: str, *, base_url: str = BASE_URL, timeout: float = 15.0):
+        if not token:
+            raise TgoError("no token configured — run `tgo config token`")
+        self._http = httpx.Client(
+            base_url=base_url,
+            timeout=timeout,
+            headers={
+                "authorization": f"Bearer {token}",
+                "accept": "application/json, text/plain, */*",
+                "user-agent": "tgoyemek/0.1 (+https://github.com/zcag/tgoyemek)",
+            },
+        )
+
+    def __enter__(self) -> "TgoClient":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self._http.close()
+
+    # --- low-level ---------------------------------------------------------
+
+    def get(self, path: str, **params) -> dict:
+        params = {k: v for k, v in params.items() if v is not None}
+        r = self._http.get("/" + path.lstrip("/"), params=params)
+        if r.status_code == 401:
+            raise TgoError("401 unauthorized — token expired or invalid")
+        if r.status_code >= 400:
+            raise TgoError(f"{r.status_code} on {path}: {r.text[:200]}")
+        return r.json()
+
+    # --- typed endpoints ---------------------------------------------------
+
+    def restaurants(
+        self, lat: float, lng: float, *, page: int = 1, page_size: int = 20, **filters
+    ) -> RestaurantList:
+        data = self.get(
+            f"{DISCOVERY}/restaurants/filters",
+            latitude=lat,
+            longitude=lng,
+            page=page,
+            pageSize=page_size,
+            **filters,
+        )
+        return RestaurantList.model_validate(data)
+
+    def restaurant(self, restaurant_id: int, lat: float, lng: float) -> RestaurantDetail:
+        data = self.get(f"{RESTAURANT}/restaurants/{restaurant_id}", latitude=lat, longitude=lng)
+        return _DetailEnvelope.model_validate(data).restaurant
+
+    def addresses(self) -> list[Address]:
+        data = self.get(f"{ADDRESS}/addresses")
+        items = data.get("addresses", data) if isinstance(data, dict) else data
+        return [Address.model_validate(a) for a in items]
