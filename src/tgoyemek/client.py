@@ -10,7 +10,14 @@ from __future__ import annotations
 
 import httpx
 
-from .models import Address, RestaurantDetail, RestaurantList, _DetailEnvelope
+from .models import (
+    Address,
+    RestaurantDetail,
+    RestaurantList,
+    Search,
+    SearchRestaurant,
+    _DetailEnvelope,
+)
 
 BASE_URL = "https://api.tgoapis.com"
 
@@ -71,6 +78,18 @@ class TgoClient:
             **filters,
         )
         return RestaurantList.model_validate(data)
+
+    def search(self, query: str, lat: float, lng: float) -> Search:
+        data = self.get(f"{DISCOVERY}/suggestions", text=query, latitude=lat, longitude=lng)
+        keywords: list[str] = []
+        restaurants: list[SearchRestaurant] = []
+        for group in data.get("suggestions", []):
+            items = group.get("items", [])
+            if group.get("type") == "TEXT":
+                keywords = [i["title"] for i in items if i.get("title")]
+            elif group.get("type") == "RESTAURANT":
+                restaurants = [SearchRestaurant.model_validate(i) for i in items]
+        return Search(keywords=keywords, restaurants=restaurants)
 
     def restaurant(self, restaurant_id: int, lat: float, lng: float) -> RestaurantDetail:
         data = self.get(f"{RESTAURANT}/restaurants/{restaurant_id}", latitude=lat, longitude=lng)

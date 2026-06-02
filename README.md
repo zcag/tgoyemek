@@ -12,11 +12,12 @@ build carts, place orders, and track them — all from the terminal.
 Milestone 1 (read layer) — done:
 
 - `tgo restaurants` — list restaurants delivering to a location
+- `tgo search <query>` — search restaurants by name, cuisine, or dish
 - `tgo menu <id>` — a restaurant's info and full menu with prices
 - `tgo addresses` — your saved addresses (and their coordinates)
 - `tgo raw <path>` — GET any API path (reverse-engineering helper)
 
-Planned: text search, favorites, cart/reorder, checkout + live order tracking.
+Planned: favorites, cart/reorder, checkout + live order tracking.
 
 ## Install
 

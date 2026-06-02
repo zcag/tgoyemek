@@ -47,6 +47,33 @@ class RestaurantList(_Model):
     restaurants: list[RestaurantSummary] = []
 
 
+# --- search ----------------------------------------------------------------
+
+
+class SearchRestaurant(_Model):
+    """A restaurant hit from search; field names differ from the listing endpoint."""
+
+    id: int = Field(alias="restaurantId")
+    name: str = Field(alias="title")
+    kitchen: str | None = None
+    rating: float | None = None
+    rating_text: str | None = Field(default=None, alias="ratingText")
+    min_basket_price: float | None = Field(default=None, alias="minBasketPrice")
+    average_delivery_interval: str | None = Field(default=None, alias="averageDeliveryInterval")
+    status: str | None = None
+    location: RestaurantLocation | None = None
+    campaign_text: str | None = Field(default=None, alias="campaignText")
+
+    @property
+    def closed(self) -> bool:
+        return self.status is not None and self.status.upper() != "OPEN"
+
+
+class Search(_Model):
+    keywords: list[str] = []
+    restaurants: list[SearchRestaurant] = []
+
+
 # --- detail + menu ---------------------------------------------------------
 
 

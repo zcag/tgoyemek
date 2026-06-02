@@ -47,6 +47,31 @@ def _resolve_location(lat: Optional[float], lng: Optional[float]) -> Location:
     return cfg.location
 
 
+def _restaurant_table(rows, title: str) -> Table:
+    """Render a table of restaurant-summary-ish objects (listing or search hits)."""
+    table = Table(title=title)
+    table.add_column("ID", justify="right", style="dim")
+    table.add_column("Name")
+    table.add_column("Kitchen", style="cyan")
+    table.add_column("★", justify="right")
+    table.add_column("Min ₺", justify="right")
+    table.add_column("ETA")
+    table.add_column("Dist", justify="right")
+    for r in rows:
+        name = r.name if not r.closed else f"[dim]{r.name} (closed)[/]"
+        dist = f"{r.location.distance:g}km" if r.location and r.location.distance else "-"
+        table.add_row(
+            str(r.id),
+            name,
+            r.kitchen or "-",
+            f"{r.rating:g}" if r.rating else "-",
+            f"{r.min_basket_price:g}" if r.min_basket_price else "-",
+            r.average_delivery_interval or "-",
+            dist,
+        )
+    return table
+
+
 # --- discovery -------------------------------------------------------------
 
 
@@ -73,27 +98,34 @@ def restaurants(
         return
 
     where = f" near {loc.label}" if loc.label else ""
-    table = Table(title=f"{result.restaurant_count} restaurants{where} (showing {len(result.restaurants)})")
-    table.add_column("ID", justify="right", style="dim")
-    table.add_column("Name")
-    table.add_column("Kitchen", style="cyan")
-    table.add_column("★", justify="right")
-    table.add_column("Min ₺", justify="right")
-    table.add_column("ETA")
-    table.add_column("Dist", justify="right")
-    for r in result.restaurants:
-        name = r.name if not r.closed else f"[dim]{r.name} (closed)[/]"
-        dist = f"{r.location.distance:g}km" if r.location and r.location.distance else "-"
-        table.add_row(
-            str(r.id),
-            name,
-            r.kitchen or "-",
-            f"{r.rating:g}" if r.rating else "-",
-            f"{r.min_basket_price:g}" if r.min_basket_price else "-",
-            r.average_delivery_interval or "-",
-            dist,
-        )
-    console.print(table)
+    title = f"{result.restaurant_count} restaurants{where} (showing {len(result.restaurants)})"
+    console.print(_restaurant_table(result.restaurants, title))
+
+
+@app.command("search")
+def search(
+    query: str = typer.Argument(..., help="What to search for (restaurant, cuisine, or dish)."),
+    lat: Optional[float] = typer.Option(None, "--lat"),
+    lng: Optional[float] = typer.Option(None, "--lng"),
+    suggest: bool = typer.Option(False, "--suggest", help="Also show keyword suggestions."),
+    raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
+) -> None:
+    """Search restaurants by name, cuisine, or dish."""
+    loc = _resolve_location(lat, lng)
+    with _client() as c:
+        try:
+            res = c.search(query, loc.lat, loc.lng)
+        except TgoError as e:
+            _die(str(e))
+    if raw:
+        console.print_json(data=res.model_dump(by_alias=True))
+        return
+    if suggest and res.keywords:
+        console.print("[dim]Suggestions:[/] " + "  ".join(f"[cyan]{k}[/]" for k in res.keywords))
+    if not res.restaurants:
+        console.print(f"[yellow]No restaurants found for {query!r}.[/]")
+        return
+    console.print(_restaurant_table(res.restaurants, f"Results for {query!r}"))
 
 
 @app.command("menu")
