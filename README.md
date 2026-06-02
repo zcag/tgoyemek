@@ -29,26 +29,35 @@ uv sync && uv run tgo --help
 
 ## Setup
 
-The client authenticates with a bearer token from your logged-in session.
+**No account is required to browse.** `restaurants`, `search`, and `menu` are
+public — you only need a location. Just set a default (or pass `--lat/--lng`):
+
+```sh
+tgo config location --lat 40.99 --lng 29.06
+tgo restaurants
+```
+
+**A token is only needed for account features** (`addresses`, and the planned
+favorites/orders/coupons). To add one:
 
 1. Log in at <https://tgoyemek.com> in your browser.
-2. Open DevTools → Network, click any request to `api.tgoapis.com`, and copy the
+2. DevTools → Network, click any request to `api.tgoapis.com`, copy the
    `authorization: Bearer …` header value (the JWT, without `Bearer `).
-3. Save it and set a default location:
+3. Save it:
 
    ```sh
-   tgo config token <JWT>           # or: pbpaste | tgo config token
-   tgo addresses                    # see your saved addresses
-   tgo config location --address is # set default by saved-address label
-   #   …or: tgo config location --lat 40.99 --lng 29.06
+   tgo config token <JWT>            # or: pbpaste | tgo config token
+   tgo addresses                     # now works; lists saved addresses
+   tgo config location --address is  # set default from a saved-address label
    ```
 
-The token is long-lived. Config lives in `~/.config/tgoyemek/config.toml`
+The token is long-lived (~years). Config lives in `~/.config/tgoyemek/config.toml`
 (`chmod 600`); override per-call with `TGO_TOKEN`, `TGO_LAT`, `TGO_LNG`.
 
 ## Usage
 
 ```sh
+tgo search burger                   # search by name / cuisine / dish
 tgo restaurants --open -n 30        # 30 open restaurants near your default location
 tgo restaurants --lat 41.11 --lng 29.02
 tgo menu 17346                      # menu + prices

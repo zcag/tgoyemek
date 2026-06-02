@@ -31,18 +31,22 @@ class TgoError(RuntimeError):
 
 
 class TgoClient:
-    def __init__(self, token: str, *, base_url: str = BASE_URL, timeout: float = 15.0):
-        if not token:
-            raise TgoError("no token configured — run `tgo config token`")
-        self._http = httpx.Client(
-            base_url=base_url,
-            timeout=timeout,
-            headers={
-                "authorization": f"Bearer {token}",
-                "accept": "application/json, text/plain, */*",
-                "user-agent": "tgoyemek/0.1 (+https://github.com/zcag/tgoyemek)",
-            },
-        )
+    """Client for the Trendyol GO consumer API.
+
+    The token is optional: discovery (restaurants, search, menus) is public and
+    works anonymously. Account endpoints (addresses, favorites, orders…) need a
+    token and otherwise raise ``TgoError`` on the 401.
+    """
+
+    def __init__(self, token: str | None = None, *, base_url: str = BASE_URL, timeout: float = 15.0):
+        headers = {
+            "accept": "application/json, text/plain, */*",
+            "user-agent": "tgoyemek/0.1 (+https://github.com/zcag/tgoyemek)",
+        }
+        if token:
+            headers["authorization"] = f"Bearer {token}"
+        self._authed = bool(token)
+        self._http = httpx.Client(base_url=base_url, timeout=timeout, headers=headers)
 
     def __enter__(self) -> "TgoClient":
         return self
@@ -59,7 +63,9 @@ class TgoClient:
         params = {k: v for k, v in params.items() if v is not None}
         r = self._http.get("/" + path.lstrip("/"), params=params)
         if r.status_code == 401:
-            raise TgoError("401 unauthorized — token expired or invalid")
+            if not self._authed:
+                raise TgoError("this needs an account — run `tgo config token`")
+            raise TgoError("401 unauthorized — token expired or invalid; re-run `tgo config token`")
         if r.status_code >= 400:
             raise TgoError(f"{r.status_code} on {path}: {r.text[:200]}")
         return r.json()

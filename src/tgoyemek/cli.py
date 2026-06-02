@@ -30,11 +30,9 @@ def _die(msg: str) -> None:
 
 
 def _client() -> TgoClient:
-    cfg = Config.load()
-    try:
-        return TgoClient(cfg.token or "")
-    except TgoError as e:
-        _die(str(e))
+    """Build a client. Token is optional — discovery works anonymously; account
+    commands surface a friendly 401 from the API if it's missing."""
+    return TgoClient(Config.load().token)
 
 
 def _resolve_location(lat: Optional[float], lng: Optional[float]) -> Location:
