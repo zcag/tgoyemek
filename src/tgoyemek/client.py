@@ -8,12 +8,15 @@ app is long-lived (~years).
 
 from __future__ import annotations
 
+import urllib.parse
+
 import httpx
 
 from .models import (
     Address,
     RestaurantDetail,
     RestaurantList,
+    RestaurantSummary,
     Search,
     SearchRestaurant,
     _DetailEnvelope,
@@ -84,6 +87,31 @@ class TgoClient:
             **filters,
         )
         return RestaurantList.model_validate(data)
+
+    def restaurants_all(
+        self, lat: float, lng: float, *, max_results: int = 600, **filters
+    ) -> list[RestaurantSummary]:
+        """Page the listing by following links.next (re-appending coords, which the
+        cursor omits) until exhausted or max_results unique restaurants collected."""
+        path = f"{DISCOVERY}/restaurants/filters"
+        params: dict = {"latitude": lat, "longitude": lng, "pageSize": 20, **filters}
+        out: list[RestaurantSummary] = []
+        seen: set[int] = set()
+        while len(out) < max_results:
+            data = self.get(path, **params)
+            rows = data.get("restaurants", [])
+            if not rows:
+                break
+            for r in rows:
+                if r["id"] not in seen:
+                    seen.add(r["id"])
+                    out.append(RestaurantSummary.model_validate(r))
+            nxt = (data.get("links") or {}).get("next", {}).get("href")
+            if not nxt:
+                break
+            params = dict(urllib.parse.parse_qsl(nxt))
+            params["latitude"], params["longitude"] = lat, lng  # cursor drops coords
+        return out[:max_results]
 
     def search(self, query: str, lat: float, lng: float) -> Search:
         data = self.get(f"{DISCOVERY}/suggestions", text=query, latitude=lat, longitude=lng)

@@ -9,6 +9,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from . import discovery
 from .client import TgoClient, TgoError
 from .config import Config, Location
 
@@ -78,26 +79,70 @@ def _restaurant_table(rows, title: str) -> Table:
 def restaurants(
     lat: Optional[float] = typer.Option(None, "--lat", help="Latitude (overrides config)."),
     lng: Optional[float] = typer.Option(None, "--lng", help="Longitude (overrides config)."),
-    limit: int = typer.Option(20, "--limit", "-n", help="How many to show."),
+    limit: int = typer.Option(25, "--limit", "-n", help="How many to show (after filtering)."),
+    pool: int = typer.Option(400, "--pool", help="How many nearby restaurants to fetch & filter."),
+    sort: str = typer.Option(
+        "rating", "--sort", "-s", help=f"Sort by one of: {', '.join(discovery.SORTS)}."
+    ),
+    desc: bool = typer.Option(False, "--desc", help="Reverse sort order."),
+    cuisine: list[str] = typer.Option([], "--cuisine", "-c", help="Cuisine filter (repeatable)."),
+    min_rating: Optional[float] = typer.Option(None, "--min-rating", help="Minimum rating."),
+    max_basket: Optional[float] = typer.Option(None, "--max-basket", help="Max minimum-basket ₺."),
+    max_eta: Optional[int] = typer.Option(None, "--max-eta", help="Max delivery time (minutes)."),
     open_only: bool = typer.Option(False, "--open", help="Only currently-open restaurants."),
+    discount: bool = typer.Option(False, "--discount", help="Only with a campaign/discount."),
+    flashsale: bool = typer.Option(False, "--flashsale", help="Only flash-sale restaurants."),
+    go: bool = typer.Option(False, "--go", help="Only Trendyol GO courier delivery."),
     raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
-    """List restaurants delivering to a location."""
+    """List & filter restaurants delivering to a location."""
+    if sort not in discovery.SORTS:
+        _die(f"--sort must be one of: {', '.join(discovery.SORTS)}")
     loc = _resolve_location(lat, lng)
     with _client() as c:
         try:
-            result = c.restaurants(
-                loc.lat, loc.lng, page_size=limit, openRestaurants=open_only or None
-            )
+            pooled = c.restaurants_all(loc.lat, loc.lng, max_results=pool)
         except TgoError as e:
             _die(str(e))
+    filters = discovery.Filters(
+        cuisines=cuisine or None,
+        min_rating=min_rating,
+        max_min_basket=max_basket,
+        max_eta=max_eta,
+        open_only=open_only,
+        discount=discount,
+        flashsale=flashsale,
+        go=go,
+    )
+    rows = discovery.apply(pooled, filters, sort=sort, desc=desc)
+    shown = rows[:limit]
     if raw:
-        console.print_json(data=result.model_dump(by_alias=True))
+        console.print_json(data=[r.model_dump(by_alias=True) for r in shown])
         return
-
     where = f" near {loc.label}" if loc.label else ""
-    title = f"{result.restaurant_count} restaurants{where} (showing {len(result.restaurants)})"
-    console.print(_restaurant_table(result.restaurants, title))
+    title = f"{len(rows)} match{where} of {len(pooled)} nearby · sort:{sort} (showing {len(shown)})"
+    console.print(_restaurant_table(shown, title))
+
+
+@app.command("cuisines")
+def cuisines(
+    lat: Optional[float] = typer.Option(None, "--lat"),
+    lng: Optional[float] = typer.Option(None, "--lng"),
+    pool: int = typer.Option(400, "--pool", help="How many nearby restaurants to sample."),
+) -> None:
+    """List the cuisines available near a location, with restaurant counts."""
+    loc = _resolve_location(lat, lng)
+    with _client() as c:
+        try:
+            pooled = c.restaurants_all(loc.lat, loc.lng, max_results=pool)
+        except TgoError as e:
+            _die(str(e))
+    table = Table(title=f"Cuisines near {loc.label or 'you'} ({len(pooled)} restaurants sampled)")
+    table.add_column("Cuisine", style="cyan")
+    table.add_column("#", justify="right")
+    for name, count in discovery.cuisine_counts(pooled):
+        table.add_row(name, str(count))
+    console.print(table)
 
 
 @app.command("search")

@@ -26,10 +26,16 @@ class Promotion(_Model):
     promotion_name: str | None = Field(default=None, alias="promotionName")
 
 
+class StoreCustomValue(_Model):
+    key: str
+    value: str | None = None
+
+
 class RestaurantSummary(_Model):
     id: int
     name: str
     kitchen: str | None = None
+    kitchen_name_ids: str | None = Field(default=None, alias="kitchenNameIds")
     rating: float | None = None
     rating_text: str | None = Field(default=None, alias="ratingText")
     min_basket_price: float | None = Field(default=None, alias="minBasketPrice")
@@ -39,7 +45,23 @@ class RestaurantSummary(_Model):
     location: RestaurantLocation | None = None
     campaign_text: str | None = Field(default=None, alias="campaignText")
     promotions: list[Promotion] = []
+    delivery_type: str | None = Field(default=None, alias="deliveryType")  # STORE | GO
     image_url: str | None = Field(default=None, alias="imageUrl")
+    logo_url: str | None = Field(default=None, alias="logoUrl")
+    sponsored: bool = False
+    store_custom_values: list[StoreCustomValue] = Field(default=[], alias="storeCustomValues")
+
+    @property
+    def cuisines(self) -> list[str]:
+        return [k.strip() for k in (self.kitchen or "").split(",") if k.strip()]
+
+    @property
+    def flashsale(self) -> bool:
+        return any(v.key == "flashsale" and v.value == "true" for v in self.store_custom_values)
+
+    @property
+    def has_discount(self) -> bool:
+        return bool(self.campaign_text) or bool(self.promotions)
 
 
 class RestaurantList(_Model):
