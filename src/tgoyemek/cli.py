@@ -245,6 +245,23 @@ def addresses() -> None:
     console.print("[dim]Tip: `tgo config location --address <Label>` to set your default.[/]")
 
 
+@app.command("serve")
+def serve(
+    host: str = typer.Option("127.0.0.1", "--host"),
+    port: int = typer.Option(8770, "--port"),
+    reload: bool = typer.Option(False, "--reload", help="Auto-reload (dev)."),
+) -> None:
+    """Launch the web discovery dashboard."""
+    try:
+        import uvicorn  # noqa: F401
+    except ImportError:
+        _die("web extra not installed — run: uv sync --extra web  (or pip install 'tgoyemek[web]')")
+    console.print(f"[green]discovery dashboard[/] → http://{host}:{port}")
+    import uvicorn
+
+    uvicorn.run("tgoyemek.web.app:app", host=host, port=port, reload=reload)
+
+
 @app.command("raw")
 def raw_get(
     path: str = typer.Argument(..., help="API path, e.g. web-discovery-apidiscovery-santral/..."),

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tgoyemek · discovery</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">tgo<span>yemek</span></div>
+    <div class="loc">
+      <label>Location</label>
+      <select id="locPreset"></select>
+      <input id="locLat" type="number" step="0.0001" placeholder="lat" />
+      <input id="locLng" type="number" step="0.0001" placeholder="lng" />
+      <button id="locGo">Load</button>
+    </div>
+    <div class="searchbox">
+      <input id="search" type="search" placeholder="Search restaurants, cuisines, dishes…" autocomplete="off" />
+      <div id="suggest" class="suggest hidden"></div>
+    </div>
+    <div class="status" id="status">—</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="filterhead">
+        <h2>Filters</h2>
+        <button id="resetFilters" class="ghost">Reset</button>
+      </div>
+
+      <div class="fgroup">
+        <label class="flabel">Name contains</label>
+        <input id="fQuery" type="text" placeholder="e.g. pizza" />
+      </div>
+
+      <div class="fgroup">
+        <label class="flabel">Min rating <span id="fRatingVal" class="val">any</span></label>
+        <input id="fRating" type="range" min="0" max="4.9" step="0.1" value="0" />
+      </div>
+
+      <div class="fgroup">
+        <label class="flabel">Max min-basket <span id="fBasketVal" class="val">any</span></label>
+        <input id="fBasket" type="range" min="0" max="1000" step="50" value="1000" />
+      </div>
+
+      <div class="fgroup">
+        <label class="flabel">Max delivery time <span id="fEtaVal" class="val">any</span></label>
+        <input id="fEta" type="range" min="0" max="90" step="5" value="90" />
+      </div>
+
+      <div class="fgroup">
+        <label class="flabel">Max distance <span id="fDistVal" class="val">any</span></label>
+        <input id="fDist" type="range" min="0" max="20" step="0.5" value="20" />
+      </div>
+
+      <div class="fgroup toggles">
+        <label><input type="checkbox" id="fOpen" /> Open now</label>
+        <label><input type="checkbox" id="fDiscount" /> Has discount</label>
+        <label><input type="checkbox" id="fFlash" /> Flash sale</label>
+        <label><input type="checkbox" id="fGo" /> GO delivery</label>
+      </div>
+
+      <div class="fgroup">
+        <label class="flabel">Cuisines <span id="cuisineSel" class="val"></span></label>
+        <input id="cuisineSearch" type="text" placeholder="filter cuisines…" class="mini" />
+        <div id="cuisines" class="cuisines"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="count" id="count">Loading…</div>
+        <div class="sort">
+          <label>Sort</label>
+          <select id="sort">
+            <option value="rating">Rating</option>
+            <option value="distance">Distance</option>
+            <option value="eta">Delivery time</option>
+            <option value="min_basket">Min basket</option>
+            <option value="name">Name</option>
+          </select>
+          <button id="sortDir" title="Toggle direction">▼</button>
+        </div>
+      </div>
+      <div id="grid" class="grid"></div>
+    </main>
+  </div>
+
+  <div id="overlay" class="overlay hidden"></div>
+  <aside id="menu" class="menu hidden"></aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>

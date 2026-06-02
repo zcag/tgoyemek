@@ -20,6 +20,9 @@ dependencies = [
     "rich>=13.7",
 ]
 
+[project.optional-dependencies]
+web = ["fastapi>=0.111", "uvicorn[standard]>=0.30"]
+
 [project.urls]
 Homepage = "https://github.com/zcag/tgoyemek"
 Repository = "https://github.com/zcag/tgoyemek"
@@ -33,6 +36,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tgoyemek"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/tgoyemek/web/static" = "tgoyemek/web/static"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.5"]

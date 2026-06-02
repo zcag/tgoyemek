@@ -11,13 +11,33 @@ build carts, place orders, and track them — all from the terminal.
 
 Milestone 1 (read layer) — done:
 
-- `tgo restaurants` — list restaurants delivering to a location
+- `tgo restaurants` — list & filter restaurants (cuisine, rating, basket, ETA, discount, flash, GO…)
 - `tgo search <query>` — search restaurants by name, cuisine, or dish
+- `tgo cuisines` — cuisines available near a location, with counts
 - `tgo menu <id>` — a restaurant's info and full menu with prices
 - `tgo addresses` — your saved addresses (and their coordinates)
+- `tgo serve` — **web discovery dashboard** (filters + multi-sort + menus)
 - `tgo raw <path>` — GET any API path (reverse-engineering helper)
 
 Planned: favorites, cart/reorder, checkout + live order tracking.
+
+## Web discovery dashboard
+
+A big single-screen explorer: pulls the full nearby set and lets you slice it by
+many criteria at once (cuisine multi-select, min rating, max basket, max delivery
+time, max distance, open-now / discount / flash-sale / GO toggles), sort by
+rating · distance · delivery-time · basket · name, search-as-you-type, and open
+any restaurant's full menu in a side panel.
+
+```sh
+uv sync --extra web        # or: pip install 'tgoyemek[web]'
+tgo serve                  # → http://127.0.0.1:8770
+```
+
+The browser can't call `api.tgoapis.com` directly (no CORS), so `serve` runs a
+thin FastAPI proxy that reuses the client (paging + a short per-location cache)
+and serves the static SPA. Browsing needs no token; saved addresses appear as
+location presets if one is set.
 
 ## Install
 
