@@ -1,0 +1,17 @@
+# tgo.lan — discovery dashboard. No published port: archer's lan-caddy
+# (infra/core/lan) Host-routes tgo.lan → this container over the shared lan-net.
+# Browsing is public; set TGO_TOKEN (e.g. in a .env here) only to surface your
+# saved addresses as location presets.
+services:
+  tgoyemek:
+    container_name: tgoyemek
+    build: .
+    restart: unless-stopped
+    environment:
+      - TGO_TOKEN=${TGO_TOKEN:-}
+    networks:
+      - lan-net
+
+networks:
+  lan-net:
+    external: true

@@ -37,9 +37,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/tgoyemek"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"src/tgoyemek/web/static" = "tgoyemek/web/static"
-
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.5"]
 
