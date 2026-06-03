@@ -14,6 +14,9 @@ import httpx
 
 from .models import (
     Address,
+    CouponList,
+    Loyalty,
+    OrderList,
     RestaurantDetail,
     RestaurantList,
     RestaurantSummary,
@@ -27,6 +30,9 @@ BASE_URL = "https://api.tgoapis.com"
 DISCOVERY = "web-discovery-apidiscovery-santral"
 RESTAURANT = "web-restaurant-apirestaurant-santral"
 ADDRESS = "web-user-apimemberaddress-santral"
+FAVORITE = "web-favorite-apifavorites-santral"
+CHECKOUT = "web-checkout-apicheckout-santral"
+LOYALTY = "web-user-apiloyalty-santral"
 
 
 class TgoError(RuntimeError):
@@ -133,3 +139,21 @@ class TgoClient:
         data = self.get(f"{ADDRESS}/addresses")
         items = data.get("addresses", data) if isinstance(data, dict) else data
         return [Address.model_validate(a) for a in items]
+
+    # --- account (token required) ------------------------------------------
+
+    def favorites(self, *, page: int = 1, page_size: int = 50) -> list[RestaurantSummary]:
+        data = self.get(f"{FAVORITE}/favorites", page=page, pageSize=page_size)
+        return [RestaurantSummary.model_validate(r) for r in data.get("restaurants", [])]
+
+    def coupons(self, lat: float, lng: float, *, page: int = 1, page_size: int = 50) -> CouponList:
+        data = self.get(
+            f"{CHECKOUT}/coupons", latitude=lat, longitude=lng, page=page, pageSize=page_size
+        )
+        return CouponList.model_validate(data)
+
+    def orders(self, *, page: int = 1, page_size: int = 20) -> OrderList:
+        return OrderList.model_validate(self.get(f"{CHECKOUT}/orders", page=page, pageSize=page_size))
+
+    def loyalty(self) -> Loyalty:
+        return Loyalty.model_validate(self.get(f"{LOYALTY}/progress"))

@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import discovery
+from . import discovery, links
 from .client import TgoClient, TgoError
 from .config import Config, Location
 
@@ -210,6 +210,7 @@ def menu(
         bits = [b for b in (d.eta, f"min {d.min_price:g} ₺" if d.min_price else None) if b]
         if bits:
             console.print(f"[dim]{'  ·  '.join(bits)}[/]")
+    console.print(f"[dim]{links.restaurant_url(restaurant_id)}[/]")
     console.print()
 
     q = item.lower() if item else None
@@ -255,6 +256,123 @@ def addresses() -> None:
         table.add_row(str(a.id), a.address_name or "-", where, f"{a.latitude},{a.longitude}")
     console.print(table)
     console.print("[dim]Tip: `tgo config location --address <Label>` to set your default.[/]")
+
+
+# --- account (token required) ----------------------------------------------
+
+
+@app.command("favorites")
+def favorites(raw: bool = typer.Option(False, "--json", help="Print raw JSON.")) -> None:
+    """List your favourite restaurants."""
+    with _client() as c:
+        try:
+            rows = c.favorites()
+        except TgoError as e:
+            _die(str(e))
+    if raw:
+        console.print_json(data=[r.model_dump(by_alias=True) for r in rows])
+        return
+    if not rows:
+        console.print("[yellow]No favourites yet.[/]")
+        return
+    console.print(_restaurant_table(rows, f"{len(rows)} favourites"))
+
+
+@app.command("coupons")
+def coupons(
+    lat: Optional[float] = typer.Option(None, "--lat"),
+    lng: Optional[float] = typer.Option(None, "--lng"),
+    raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
+) -> None:
+    """List coupons available on your account for a location."""
+    loc = _resolve_location(lat, lng)
+    with _client() as c:
+        try:
+            result = c.coupons(loc.lat, loc.lng)
+        except TgoError as e:
+            _die(str(e))
+    if raw:
+        console.print_json(data=result.model_dump(by_alias=True))
+        return
+    if not result.coupons:
+        console.print("[yellow]No coupons available here.[/]")
+        return
+    table = Table(title=f"{result.filtered_count} coupons available")
+    table.add_column("Discount", style="green", justify="right")
+    table.add_column("Min spend", justify="right")
+    table.add_column("Title")
+    table.add_column("Expires", style="dim")
+    for cp in result.coupons:
+        table.add_row(
+            cp.amount_text or (f"{cp.discount:g} TL" if cp.discount else "-"),
+            cp.lower_limit_text or "-",
+            cp.title or cp.description or "-",
+            cp.expires or "-",
+        )
+    console.print(table)
+
+
+@app.command("orders")
+def orders(
+    limit: int = typer.Option(20, "--limit", "-n", help="How many orders."),
+    raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
+) -> None:
+    """List your past orders."""
+    with _client() as c:
+        try:
+            result = c.orders(page_size=limit)
+        except TgoError as e:
+            _die(str(e))
+    if raw:
+        console.print_json(data=result.model_dump(by_alias=True))
+        return
+    total = result.pagination.total_count if result.pagination else len(result.orders)
+    if not result.orders:
+        console.print("[yellow]No past orders.[/]")
+        return
+    table = Table(title=f"{total} orders")
+    table.add_column("Date", style="dim")
+    table.add_column("Restaurant")
+    table.add_column("Status", style="cyan")
+    table.add_column("Total ₺", justify="right")
+    for o in result.orders:
+        table.add_row(
+            o.date or "-",
+            o.restaurant_name or "-",
+            o.status_text or o.status or "-",
+            f"{o.total:g}" if o.total else "-",
+        )
+    console.print(table)
+
+
+@app.command("loyalty")
+def loyalty() -> None:
+    """Show your loyalty / win-as-you-eat progress."""
+    with _client() as c:
+        try:
+            ly = c.loyalty()
+        except TgoError as e:
+            _die(str(e))
+    console.print(f"[bold]Points:[/] {ly.points if ly.points is not None else '-'}")
+    if ly.next_tier and ly.next_tier.remaining_points is not None:
+        console.print(f"[dim]{ly.next_tier.remaining_points} points to the next reward[/]")
+
+
+# --- links -----------------------------------------------------------------
+
+
+@app.command("link")
+def link(
+    restaurant_id: int = typer.Argument(..., help="Restaurant id."),
+    product_id: Optional[int] = typer.Argument(None, help="Optional product id."),
+) -> None:
+    """Print shareable links for a restaurant (or a specific item)."""
+    if product_id is not None:
+        console.print(f"[bold]web:[/]  {links.product_url(restaurant_id, product_id)}")
+        console.print(f"[bold]app:[/]  {links.product_deeplink(restaurant_id, product_id)}")
+    else:
+        console.print(f"[bold]web:[/]  {links.restaurant_url(restaurant_id)}")
+        console.print(f"[bold]app:[/]  {links.restaurant_deeplink(restaurant_id)}")
 
 
 @app.command("serve")

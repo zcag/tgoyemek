@@ -6,7 +6,7 @@ models stay robust as the upstream payloads grow.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class _Model(BaseModel):
@@ -166,3 +166,64 @@ class Address(_Model):
     city_name: str | None = Field(default=None, alias="cityName")
     latitude: float
     longitude: float
+
+
+# --- account: coupons / loyalty / orders -----------------------------------
+
+
+class Coupon(_Model):
+    id: str | None = Field(default=None, alias="couponId")
+    title: str | None = Field(default=None, alias="couponTitle")
+    amount_text: str | None = Field(default=None, alias="couponDiscountAmountText")
+    lower_limit_text: str | None = Field(default=None, alias="couponLowerLimitText")
+    expires: str | None = Field(default=None, alias="couponExpirationDate")
+    starts: str | None = Field(default=None, alias="couponStartDate")
+    description: str | None = Field(default=None, alias="couponDescription")
+    discount: float | None = None
+    available: bool = Field(default=True, alias="isCouponAvailable")
+
+
+class CouponList(_Model):
+    coupons: list[Coupon] = []
+    filtered_count: int = Field(default=0, alias="filteredCount")
+    total_count: int = Field(default=0, alias="totalCount")
+
+
+class Tier(_Model):
+    remaining_points: int | None = Field(default=None, alias="remainingPoints")
+
+
+class Loyalty(_Model):
+    points: int | None = None
+    completed: bool = False
+    next_tier: Tier | None = Field(default=None, alias="nextTier")
+
+
+class Pagination(_Model):
+    current_page: int = Field(default=1, alias="currentPage")
+    page_size: int = Field(default=0, alias="pageSize")
+    total_count: int = Field(default=0, alias="totalCount")
+    has_next: bool = Field(default=False, alias="hasNext")
+
+
+class Order(_Model):
+    """Loose by design — no order existed on the account to pin the exact shape,
+    so unknown fields pass through and the CLI shows what's present."""
+
+    id: int | str | None = Field(default=None, alias="orderId")
+    code: str | None = Field(default=None, alias="orderCode")
+    restaurant_name: str | None = Field(default=None, alias="restaurantName")
+    status: str | None = None
+    status_text: str | None = Field(default=None, alias="statusText")
+    date: str | None = Field(default=None, alias="orderDate")
+    total: float | None = Field(default=None, alias="totalPrice")
+
+
+class OrderList(_Model):
+    orders: list[Order] = []
+    pagination: Pagination | None = None
+
+    @field_validator("orders", mode="before")
+    @classmethod
+    def _none_to_list(cls, v):  # the API sends orders:null when empty
+        return v or []
