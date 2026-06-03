@@ -69,6 +69,10 @@ button, input, select { font: inherit; color: inherit; }
 /* main */
 .main { display: flex; flex-direction: column; overflow: hidden; }
 .toolbar { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.viewtoggle { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.viewtoggle button { background: var(--panel2); border: none; color: var(--muted); padding: 6px 14px; cursor: pointer; font-weight: 600; }
+.viewtoggle button.active { background: var(--accent); color: #fff; }
+.ferr { color: #ff8e8e; font-size: 11px; margin-top: 4px; }
 .count { font-weight: 600; }
 .count b { color: var(--accent); }
 .sort { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -86,6 +90,10 @@ button, input, select { font: inherit; color: inherit; }
 .card.closed { opacity: .55; }
 .card .img { height: 120px; flex: none; background: var(--panel2); position: relative; overflow: hidden; }
 .card .thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ext { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 13px; opacity: 0; transition: opacity .1s; }
+.card:hover .ext, .item:hover .ext { opacity: 1; }
+.item { position: relative; }
+.item .ext { background: var(--panel2); }
 .card .badges { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
 .badge { font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 999px; background: rgba(0,0,0,.72); color: #fff; }
 #sentinel { grid-column: 1 / -1; height: 1px; }
@@ -101,12 +109,28 @@ button, input, select { font: inherit; color: inherit; }
 .meta .dot { color: var(--muted); }
 .campaign { color: var(--accent); font-size: 12px; font-weight: 600; }
 
+/* item card (items view) */
+.item { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; gap: 10px; cursor: pointer; align-self: start; transition: border-color .08s; }
+.item:hover { border-color: var(--accent); }
+.item .ithumb { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; flex: none; background: var(--panel2); }
+.item .ibody { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.item .iname { font-weight: 600; font-size: 13.5px; }
+.item .irest { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .idesc { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.item .iprice { color: var(--accent); font-weight: 700; white-space: nowrap; margin-left: auto; }
+.item .imeta { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+
 /* slide-over menu */
 .overlay { position: fixed; inset: 0; background: #000a; z-index: 40; }
 .menu { position: fixed; top: 0; right: 0; width: min(560px, 94vw); height: 100vh; background: var(--bg); border-left: 1px solid var(--line); box-shadow: var(--shadow); z-index: 50; display: flex; flex-direction: column; }
 .menu .mhead { padding: 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); }
 .menu .mhead h2 { margin: 0 0 6px; font-size: 20px; }
 .menu .mhead .sub { color: var(--muted); font-size: 13px; display: flex; gap: 12px; flex-wrap: wrap; }
+.menu .mlink { display: inline-block; margin-top: 8px; color: var(--accent); font-size: 12.5px; text-decoration: none; }
+.menu .mlink:hover { text-decoration: underline; }
+.prod .plink { color: var(--muted); text-decoration: none; font-size: 12px; opacity: 0; }
+.prod:hover .plink { opacity: 1; }
+.prod .plink:hover { color: var(--accent); }
 .menu .mclose { position: absolute; top: 14px; right: 16px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; }
 .menu .mfilter { padding: 12px 18px; border-bottom: 1px solid var(--line); }
 .menu .mfilter input { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }

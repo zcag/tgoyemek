@@ -13,12 +13,40 @@ from . import discovery, links
 from .client import TgoClient, TgoError
 from .config import Config, Location
 
+HELP = """
+Unofficial command-line client for **Trendyol GO Yemek** (Uber Eats Trendyol Go).
+
+Browse restaurants, filter & sort by many criteria, search, and read menus with
+prices — straight from the terminal.
+
+**Browsing needs no account.** Only your personal data — saved addresses, coupons,
+favourites, orders, loyalty — needs a token (`tgo config token`). Set a location
+once, then explore.
+"""
+
+EPILOG = """
+**Setup** — browsing needs no account: `tgo config location --lat 40.99 --lng 29.06`.
+For your saved data, add a token once: `tgo config token <JWT>`.
+
+**Try** — `tgo restaurants -c Burger --open -s rating` · `tgo search lahmacun` ·
+`tgo cuisines` · `tgo menu <id> -q pizza` · `tgo coupons` · `tgo link <id>`.
+
+Every command accepts `--json` for scripting. Run **`tgo COMMAND --help`** for the
+full, always-current flag reference. Docs: https://github.com/zcag/tgoyemek
+"""
+
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
-    help="Unofficial CLI for Trendyol GO Yemek (Uber Eats Trendyol Go).",
+    rich_markup_mode="markdown",
+    help=HELP,
+    epilog=EPILOG,
 )
-config_app = typer.Typer(no_args_is_help=True, help="Manage token and default location.")
+config_app = typer.Typer(
+    no_args_is_help=True,
+    help="Manage your token and default location.",
+    epilog="The token is only needed for personal data; browsing works without it.",
+)
 app.add_typer(config_app, name="config")
 
 console = Console()
@@ -130,8 +158,8 @@ def restaurants(
 
 @app.command("cuisines")
 def cuisines(
-    lat: Optional[float] = typer.Option(None, "--lat"),
-    lng: Optional[float] = typer.Option(None, "--lng"),
+    lat: Optional[float] = typer.Option(None, "--lat", help="Latitude (decimal degrees)."),
+    lng: Optional[float] = typer.Option(None, "--lng", help="Longitude (decimal degrees)."),
     pool: int = typer.Option(400, "--pool", help="How many nearby restaurants to sample."),
 ) -> None:
     """List the cuisines available near a location, with restaurant counts."""
@@ -152,8 +180,8 @@ def cuisines(
 @app.command("search")
 def search(
     query: str = typer.Argument(..., help="What to search for (restaurant, cuisine, or dish)."),
-    lat: Optional[float] = typer.Option(None, "--lat"),
-    lng: Optional[float] = typer.Option(None, "--lng"),
+    lat: Optional[float] = typer.Option(None, "--lat", help="Latitude (decimal degrees)."),
+    lng: Optional[float] = typer.Option(None, "--lng", help="Longitude (decimal degrees)."),
     suggest: bool = typer.Option(False, "--suggest", help="Also show keyword suggestions."),
     raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
@@ -178,8 +206,8 @@ def search(
 @app.command("menu")
 def menu(
     restaurant_id: int = typer.Argument(..., help="Restaurant id (from `tgo restaurants`)."),
-    lat: Optional[float] = typer.Option(None, "--lat"),
-    lng: Optional[float] = typer.Option(None, "--lng"),
+    lat: Optional[float] = typer.Option(None, "--lat", help="Latitude (decimal degrees)."),
+    lng: Optional[float] = typer.Option(None, "--lng", help="Longitude (decimal degrees)."),
     item: Optional[str] = typer.Option(None, "--item", "-q", help="Filter menu items (name/desc)."),
     full: bool = typer.Option(False, "--full", help="Show full (untruncated) descriptions."),
     raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
@@ -280,8 +308,8 @@ def favorites(raw: bool = typer.Option(False, "--json", help="Print raw JSON."))
 
 @app.command("coupons")
 def coupons(
-    lat: Optional[float] = typer.Option(None, "--lat"),
-    lng: Optional[float] = typer.Option(None, "--lng"),
+    lat: Optional[float] = typer.Option(None, "--lat", help="Latitude (decimal degrees)."),
+    lng: Optional[float] = typer.Option(None, "--lng", help="Longitude (decimal degrees)."),
     raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """List coupons available on your account for a location."""
@@ -377,8 +405,8 @@ def link(
 
 @app.command("serve")
 def serve(
-    host: str = typer.Option("127.0.0.1", "--host"),
-    port: int = typer.Option(8770, "--port"),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind address."),
+    port: int = typer.Option(8770, "--port", help="Port to serve on."),
     reload: bool = typer.Option(False, "--reload", help="Auto-reload (dev)."),
 ) -> None:
     """Launch the web discovery dashboard."""
@@ -429,8 +457,8 @@ def config_token(
 
 @config_app.command("location")
 def config_location(
-    lat: Optional[float] = typer.Option(None, "--lat"),
-    lng: Optional[float] = typer.Option(None, "--lng"),
+    lat: Optional[float] = typer.Option(None, "--lat", help="Latitude (decimal degrees)."),
+    lng: Optional[float] = typer.Option(None, "--lng", help="Longitude (decimal degrees)."),
     address: Optional[str] = typer.Option(None, "--address", help="Use a saved address by label."),
 ) -> None:
     """Set the default delivery location (by coords or a saved address label)."""

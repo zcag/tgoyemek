@@ -45,11 +45,19 @@ tgo menu 17346                       # full menu with prices
 | `tgo restaurants` | List & filter nearby restaurants (see flags below) |
 | `tgo search <query>` | Search restaurants by name, cuisine, or dish |
 | `tgo cuisines` | Cuisines available nearby, with restaurant counts |
-| `tgo menu <id>` | A restaurant's info + full menu with prices |
-| `tgo addresses` | Your saved account addresses (needs token) |
+| `tgo menu <id>` | A restaurant's info + full menu with prices (`-q` filters items) |
+| `tgo link <id> [item]` | Shareable web URL + `tgo://` app deeplink |
+| `tgo addresses` | Your saved account addresses *(token)* |
+| `tgo favorites` | Your favourite restaurants *(token)* |
+| `tgo coupons` | Coupons available on your account *(token)* |
+| `tgo orders` | Your past orders *(token)* |
+| `tgo loyalty` | Win-as-you-eat progress *(token)* |
 | `tgo config token\|location\|show` | Store the token / default location |
 | `tgo serve` | Web view (novelty — see below) |
 | `tgo raw <path> -p k=v` | GET any API path (reverse-engineering helper) |
+
+`tgo --help` lists everything; `tgo COMMAND --help` documents every flag (kept
+complete by a test). Commands marked *(token)* need `tgo config token`.
 
 ### `tgo restaurants` flags
 
@@ -100,7 +108,9 @@ is never committed** (gitignored).
 ## Web view (novelty)
 
 `tgo serve` launches an optional single-screen browser dashboard over the same data —
-filter sliders, cuisine multi-select, sort, search, and a menu side-panel. It's a nice
+filter sliders, cuisine multi-select, sort, search, a **Restaurants / Items** view
+toggle (the Items view aggregates dishes across the filtered restaurants), a
+**regex** text filter, links out to tgoyemek.com, and a menu side-panel. It's a nice
 toy; the CLI is the product.
 
 ```sh

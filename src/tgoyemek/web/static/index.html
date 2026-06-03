@@ -31,8 +31,9 @@
       </div>
 
       <div class="fgroup">
-        <label class="flabel">Name contains</label>
-        <input id="fQuery" type="text" placeholder="e.g. pizza" />
+        <label class="flabel">Text filter <span class="val">regex</span></label>
+        <input id="fQuery" type="text" placeholder="restaurants by name / items by name+desc" spellcheck="false" />
+        <div id="fQueryErr" class="ferr hidden">invalid regex</div>
       </div>
 
       <div class="fgroup">
@@ -55,6 +56,11 @@
         <input id="fDist" type="range" min="0" max="20" step="0.5" value="20" />
       </div>
 
+      <div class="fgroup" id="itemPriceGroup">
+        <label class="flabel">Max item price <span id="fItemPriceVal" class="val">any</span></label>
+        <input id="fItemPrice" type="range" min="0" max="1500" step="25" value="1500" />
+      </div>
+
       <div class="fgroup toggles">
         <label><input type="checkbox" id="fOpen" /> Open now</label>
         <label><input type="checkbox" id="fDiscount" /> Has discount</label>
@@ -71,16 +77,14 @@
 
     <main class="main">
       <div class="toolbar">
+        <div class="viewtoggle">
+          <button id="viewRestaurants" class="active">Restaurants</button>
+          <button id="viewItems">Items</button>
+        </div>
         <div class="count" id="count">Loading…</div>
         <div class="sort">
           <label>Sort</label>
-          <select id="sort">
-            <option value="rating">Rating</option>
-            <option value="distance">Distance</option>
-            <option value="eta">Delivery time</option>
-            <option value="min_basket">Min basket</option>
-            <option value="name">Name</option>
-          </select>
+          <select id="sort"></select>
           <button id="sortDir" title="Toggle direction">▼</button>
         </div>
       </div>

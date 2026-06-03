@@ -9,6 +9,7 @@ filtering/sorting happens client-side in the SPA over the pooled set.
 from __future__ import annotations
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -76,15 +77,17 @@ def restaurants(
     }
 
 
-@app.get("/api/menu/{restaurant_id}")
-def menu(restaurant_id: int, lat: float = Query(...), lng: float = Query(...)) -> dict:
-    try:
-        with _client() as c:
-            detail = c.restaurant(restaurant_id, lat, lng)
-    except TgoError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
+_menu_cache: dict[tuple, tuple[float, dict]] = {}
+
+
+def _menu_payload(c: TgoClient, rid: int, lat: float, lng: float) -> dict:
+    key = (rid, round(lat, 4), round(lng, 4))
+    hit = _menu_cache.get(key)
+    if hit and (time.time() - hit[0]) < _CACHE_TTL:
+        return hit[1]
+    detail = c.restaurant(rid, lat, lng)
     info = detail.info
-    return {
+    payload = {
         "id": info.id,
         "name": info.name,
         "score": info.score.overall if info.score else None,
@@ -111,6 +114,57 @@ def menu(restaurant_id: int, lat: float = Query(...), lng: float = Query(...)) -
             if s.products
         ],
     }
+    _menu_cache[key] = (time.time(), payload)
+    return payload
+
+
+@app.get("/api/menu/{restaurant_id}")
+def menu(restaurant_id: int, lat: float = Query(...), lng: float = Query(...)) -> dict:
+    try:
+        with _client() as c:
+            return _menu_payload(c, restaurant_id, lat, lng)
+    except TgoError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
+
+
+@app.get("/api/items")
+def items(
+    ids: str = Query(..., description="comma-separated restaurant ids"),
+    lat: float = Query(...),
+    lng: float = Query(...),
+    limit: int = Query(60, le=120),
+) -> dict:
+    """Flatten menu items across the given restaurants (the frontend passes the
+    currently-filtered set). Menus are fetched concurrently and cached."""
+    rids = [int(x) for x in ids.split(",") if x.strip()][:limit]
+
+    def fetch(c: TgoClient, rid: int) -> list[dict]:
+        try:
+            m = _menu_payload(c, rid, lat, lng)
+        except Exception:
+            return []
+        return [
+            {
+                "restaurantId": rid,
+                "restaurant": m["name"],
+                "productId": p["id"],
+                "name": p["name"],
+                "price": p["price"],
+                "description": p["description"],
+                "imageUrl": p["imageUrl"],
+                "active": p["active"],
+                "section": s["name"],
+            }
+            for s in m["sections"]
+            for p in s["products"]
+        ]
+
+    out: list[dict] = []
+    with _client() as c:
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for res in ex.map(lambda r: fetch(c, r), rids):
+                out.extend(res)
+    return {"scanned": len(rids), "items": out}
 
 
 @app.get("/api/search")
