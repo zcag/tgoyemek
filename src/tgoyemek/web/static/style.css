@@ -84,9 +84,11 @@ button, input, select { font: inherit; color: inherit; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: transform .08s, border-color .08s; display: flex; flex-direction: column; align-self: start; }
 .card:hover { transform: translateY(-2px); border-color: var(--accent); }
 .card.closed { opacity: .55; }
-.card .img { height: 120px; flex: none; background: var(--panel2) center/cover no-repeat; position: relative; }
+.card .img { height: 120px; flex: none; background: var(--panel2); position: relative; overflow: hidden; }
+.card .thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card .badges { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-.badge { font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 999px; background: #000a; backdrop-filter: blur(4px); }
+.badge { font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 999px; background: rgba(0,0,0,.72); color: #fff; }
+#sentinel { grid-column: 1 / -1; height: 1px; }
 .badge.flash { background: var(--accent); color: #fff; }
 .badge.go { background: #1763ff; color: #fff; }
 .badge.closed { background: #000c; color: #ff8e8e; }

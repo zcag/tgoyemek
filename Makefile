@@ -13,7 +13,7 @@ deploy:          ## build + ship to archer and bring up behind lan-caddy
 	rsync -avz --delete \
 	  --exclude '.git' --exclude '.venv' --exclude '__pycache__' \
 	  --exclude '*.egg-info' --exclude '.ruff_cache' --exclude '.pytest_cache' \
-	  --exclude '.playwright-mcp' \
+	  --exclude '.playwright-mcp' --exclude '.env' \
 	  ./ "$(REMOTE):$(ROOT)/"
 	ssh $(REMOTE) "cd $(ROOT) && docker compose up -d --build"
 	@echo "✓ deployed → http://tgo.lan"

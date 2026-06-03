@@ -78,9 +78,10 @@ function card(r) {
   if (r.flashsale) badges.push(`<span class="badge flash">FLASH</span>`);
   if (r.deliveryType === "GO") badges.push(`<span class="badge go">GO</span>`);
   if (r.closed) badges.push(`<span class="badge closed">CLOSED</span>`);
-  const img = r.imageUrl ? `style="background-image:url('${r.imageUrl}')"` : "";
+  const img = r.imageUrl
+    ? `<img class="thumb" loading="lazy" decoding="async" src="${esc(r.imageUrl)}" alt="">` : "";
   return `<div class="card ${r.closed ? "closed" : ""}" data-id="${r.id}">
-    <div class="img" ${img}><div class="badges">${badges.join("")}</div></div>
+    <div class="img">${img}<div class="badges">${badges.join("")}</div></div>
     <div class="body">
       <div class="name">${esc(r.name)}</div>
       <div class="cuisine">${esc(r.cuisines.join(" · ") || "")}</div>
@@ -95,14 +96,33 @@ function card(r) {
   </div>`;
 }
 
-function renderGrid() {
+// Render in chunks (a grid of all ~800 cards + their images crushes mobile
+// Safari). Show CHUNK at a time; an IntersectionObserver appends more as you
+// scroll. Card clicks use one delegated listener (bound once in init).
+const CHUNK = 60;
+let renderLimit = CHUNK;
+let io = null;
+
+function renderGrid(reset = true) {
+  if (reset) renderLimit = CHUNK;
   const rows = filtered();
+  state._rows = rows;
   $("#count").innerHTML = `<b>${rows.length}</b> of ${state.all.length} nearby`;
   const grid = $("#grid");
+  if (io) { io.disconnect(); io = null; }
   if (!rows.length) { grid.innerHTML = `<div class="empty">No restaurants match these filters.</div>`; return; }
-  grid.innerHTML = rows.map(card).join("");
-  grid.querySelectorAll(".card").forEach((el) =>
-    el.addEventListener("click", () => openMenu(+el.dataset.id)));
+  grid.innerHTML = rows.slice(0, renderLimit).map(card).join("") + `<div id="sentinel"></div>`;
+  if (renderLimit < rows.length) {
+    io = new IntersectionObserver((es) => es[0].isIntersecting && growGrid(), { root: grid, rootMargin: "500px" });
+    io.observe($("#sentinel"));
+  }
+}
+
+function growGrid() {
+  const grid = $("#grid"), rows = state._rows, start = renderLimit;
+  renderLimit = Math.min(renderLimit + CHUNK, rows.length);
+  $("#sentinel").insertAdjacentHTML("beforebegin", rows.slice(start, renderLimit).map(card).join(""));
+  if (renderLimit >= rows.length && io) { io.disconnect(); io = null; }
 }
 
 function renderCuisines() {
@@ -241,8 +261,22 @@ function resetFilters() {
 }
 
 function setupLocation(addresses) {
-  const opts = [...PRESETS, ...addresses.map((a) => ({ label: `★ ${a.label} — ${a.where}`, lat: a.lat, lng: a.lng }))];
-  $("#locPreset").innerHTML = opts.map((o, i) => `<option value="${i}">${esc(o.label)}</option>`).join("");
+  // Your saved addresses lead the list (and become the default); city presets follow.
+  const saved = addresses.map((a) => ({
+    label: a.label || "address", sub: a.where, lat: a.lat, lng: a.lng, saved: true,
+  }));
+  const opts = [...saved, ...PRESETS];
+  if (saved.length) state.loc = saved[0];
+
+  const optHtml = (o, i) =>
+    `<option value="${i}">${esc(o.saved ? `📍 ${o.label} — ${o.sub}` : o.label)}</option>`;
+  let html = "";
+  if (saved.length)
+    html += `<optgroup label="Your addresses">${saved.map((o, i) => optHtml(o, i)).join("")}</optgroup>`;
+  html += `<optgroup label="Cities">${PRESETS.map((o, i) => optHtml(o, saved.length + i)).join("")}</optgroup>`;
+  $("#locPreset").innerHTML = html;
+  $("#locPreset").value = "0";
+
   $("#locPreset").addEventListener("change", (e) => {
     const o = opts[+e.target.value]; state.loc = o;
     $("#locLat").value = o.lat; $("#locLng").value = o.lng; loadLocation();
@@ -255,6 +289,9 @@ function setupLocation(addresses) {
 
 async function init() {
   bindFilters();
+  $("#grid").addEventListener("click", (e) => {
+    const c = e.target.closest(".card"); if (c) openMenu(+c.dataset.id);
+  });
   $("#overlay").addEventListener("click", closeMenu);
   document.addEventListener("keydown", (e) => e.key === "Escape" && closeMenu());
   $("#search").addEventListener("input", (e) => { clearTimeout(searchTimer);
