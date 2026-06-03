@@ -89,6 +89,8 @@ def restaurants(
     min_rating: Optional[float] = typer.Option(None, "--min-rating", help="Minimum rating."),
     max_basket: Optional[float] = typer.Option(None, "--max-basket", help="Max minimum-basket ₺."),
     max_eta: Optional[int] = typer.Option(None, "--max-eta", help="Max delivery time (minutes)."),
+    max_distance: Optional[float] = typer.Option(None, "--max-distance", help="Max distance (km)."),
+    name: Optional[str] = typer.Option(None, "--name", "-q", help="Name contains (substring)."),
     open_only: bool = typer.Option(False, "--open", help="Only currently-open restaurants."),
     discount: bool = typer.Option(False, "--discount", help="Only with a campaign/discount."),
     flashsale: bool = typer.Option(False, "--flashsale", help="Only flash-sale restaurants."),
@@ -109,10 +111,12 @@ def restaurants(
         min_rating=min_rating,
         max_min_basket=max_basket,
         max_eta=max_eta,
+        max_distance=max_distance,
         open_only=open_only,
         discount=discount,
         flashsale=flashsale,
         go=go,
+        query=name,
     )
     rows = discovery.apply(pooled, filters, sort=sort, desc=desc)
     shown = rows[:limit]
@@ -176,6 +180,7 @@ def menu(
     restaurant_id: int = typer.Argument(..., help="Restaurant id (from `tgo restaurants`)."),
     lat: Optional[float] = typer.Option(None, "--lat"),
     lng: Optional[float] = typer.Option(None, "--lng"),
+    item: Optional[str] = typer.Option(None, "--item", "-q", help="Filter menu items (name/desc)."),
     full: bool = typer.Option(False, "--full", help="Show full (untruncated) descriptions."),
     raw: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
@@ -207,11 +212,18 @@ def menu(
             console.print(f"[dim]{'  ·  '.join(bits)}[/]")
     console.print()
 
+    q = item.lower() if item else None
     for section in detail.sections:
-        if not section.products:
+        products = section.products
+        if q:
+            products = [
+                p for p in products
+                if q in p.name.lower() or (p.description and q in p.description.lower())
+            ]
+        if not products:
             continue
         console.print(f"[bold yellow]{section.name}[/]")
-        for p in section.products:
+        for p in products:
             price = f"{p.price.sale_price:g} ₺" if p.price and p.price.sale_price else ""
             line = f"  {p.name}" + (f"  [green]{price}[/]" if price else "")
             if not p.active:

@@ -2,6 +2,8 @@
 .token
 *.token
 config.toml
+.env
+*.env
 
 # python
 __pycache__/

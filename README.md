@@ -1,94 +1,128 @@
 # tgoyemek
 
-Unofficial command-line client for **Trendyol GO Yemek** (Uber Eats Trendyol Go),
-Turkey's food-delivery app. Browse restaurants, read menus and prices, and (soon)
-build carts, place orders, and track them — all from the terminal.
+A fast, **command-line** client for **Trendyol GO Yemek** (Uber Eats Trendyol Go),
+Turkey's food-delivery app. Browse restaurants, filter and sort by every axis that
+matters, read menus and prices — without leaving the terminal.
 
-> Not affiliated with or endorsed by Trendyol. Talks to the same public API the
-> web app uses, authenticated with **your own** account token. Use responsibly.
-
-## Status
-
-Milestone 1 (read layer) — done:
-
-- `tgo restaurants` — list & filter restaurants (cuisine, rating, basket, ETA, discount, flash, GO…)
-- `tgo search <query>` — search restaurants by name, cuisine, or dish
-- `tgo cuisines` — cuisines available near a location, with counts
-- `tgo menu <id>` — a restaurant's info and full menu with prices
-- `tgo addresses` — your saved addresses (and their coordinates)
-- `tgo serve` — **web discovery dashboard** (filters + multi-sort + menus)
-- `tgo raw <path>` — GET any API path (reverse-engineering helper)
-
-Planned: favorites, cart/reorder, checkout + live order tracking.
-
-## Web discovery dashboard
-
-A big single-screen explorer: pulls the full nearby set and lets you slice it by
-many criteria at once (cuisine multi-select, min rating, max basket, max delivery
-time, max distance, open-now / discount / flash-sale / GO toggles), sort by
-rating · distance · delivery-time · basket · name, search-as-you-type, and open
-any restaurant's full menu in a side panel.
-
-```sh
-uv sync --extra web        # or: pip install 'tgoyemek[web]'
-tgo serve                  # → http://127.0.0.1:8770
+```console
+$ tgo restaurants --cuisine Burger --min-rating 4.5 --open --sort distance -n 5
+                  11 match near is of 400 nearby · sort:distance (showing 5)
+┏━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┳──────────────┳━━━━━┳━━━━━━━┳━━━━━━━━━┳━━━━━━┓
+┃     ID ┃ Name                 ┃ Kitchen      ┃   ★ ┃ Min ₺ ┃ ETA     ┃ Dist ┃
+┡━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━╇──────────────╇━━━━━╇━━━━━━━╇━━━━━━━━━╇━━━━━━┩
+│ 447211 │ Star Burger House    │ Burger       │ 4.8 │   100 │ 15-25dk │ 0.7km │
+│ 226091 │ Brand Burger         │ Tavuk,Burger │ 4.6 │   350 │ 30-40dk │   1km │
+└────────┴──────────────────────┴──────────────┴─────┴───────┴─────────┴──────┘
 ```
 
-The browser can't call `api.tgoapis.com` directly (no CORS), so `serve` runs a
-thin FastAPI proxy that reuses the client (paging + a short per-location cache)
-and serves the static SPA. Browsing needs no token; saved addresses appear as
-location presets if one is set.
+> Unofficial. Talks to the same API the web app uses, authenticated with **your own**
+> account token (and only when you need account data — browsing needs no login). Use
+> responsibly; not affiliated with or endorsed by Trendyol.
 
 ## Install
 
 ```sh
-uv tool install .          # or: pipx install .
+uv tool install .            # or: pipx install .
 # dev:
 uv sync && uv run tgo --help
 ```
 
-## Setup
+## Quick start
 
-**No account is required to browse.** `restaurants`, `search`, and `menu` are
-public — you only need a location. Just set a default (or pass `--lat/--lng`):
+Browsing is **public** — just set a location once (or pass `--lat/--lng` per call):
 
 ```sh
 tgo config location --lat 40.99 --lng 29.06
-tgo restaurants
+tgo restaurants                      # nearby, sorted by rating
+tgo search burger                    # search by name / cuisine / dish
+tgo menu 17346                       # full menu with prices
 ```
 
-**A token is only needed for account features** (`addresses`, and the planned
-favorites/orders/coupons). To add one:
+## Commands
 
-1. Log in at <https://tgoyemek.com> in your browser.
-2. DevTools → Network, click any request to `api.tgoapis.com`, copy the
-   `authorization: Bearer …` header value (the JWT, without `Bearer `).
-3. Save it:
+| Command | What it does |
+|---|---|
+| `tgo restaurants` | List & filter nearby restaurants (see flags below) |
+| `tgo search <query>` | Search restaurants by name, cuisine, or dish |
+| `tgo cuisines` | Cuisines available nearby, with restaurant counts |
+| `tgo menu <id>` | A restaurant's info + full menu with prices |
+| `tgo addresses` | Your saved account addresses (needs token) |
+| `tgo config token\|location\|show` | Store the token / default location |
+| `tgo serve` | Web view (novelty — see below) |
+| `tgo raw <path> -p k=v` | GET any API path (reverse-engineering helper) |
 
-   ```sh
-   tgo config token <JWT>            # or: pbpaste | tgo config token
-   tgo addresses                     # now works; lists saved addresses
-   tgo config location --address is  # set default from a saved-address label
-   ```
+### `tgo restaurants` flags
 
-The token is long-lived (~years). Config lives in `~/.config/tgoyemek/config.toml`
-(`chmod 600`); override per-call with `TGO_TOKEN`, `TGO_LAT`, `TGO_LNG`.
+Pulls a large nearby set (`--pool`) and filters/sorts it client-side:
 
-## Usage
+| Flag | |
+|---|---|
+| `-c, --cuisine` | Cuisine (repeatable): `-c Burger -c Pizza` |
+| `--min-rating` | Minimum rating, e.g. `4.5` |
+| `--max-basket` | Max minimum-basket ₺ |
+| `--max-eta` | Max delivery time (minutes) |
+| `--max-distance` | Max distance (km) |
+| `-q, --name` | Name contains (substring) |
+| `--open` | Only currently-open |
+| `--discount` | Only with a campaign/discount |
+| `--flashsale` | Only flash-sale restaurants |
+| `--go` | Only Trendyol GO courier delivery |
+| `-s, --sort` | `rating` · `distance` · `eta` · `min_basket` · `name` (+ `--desc`) |
+| `-n, --limit` / `--pool` | How many to show / how many to fetch & filter |
+| `--json` | Raw JSON (pipe to `jq`) |
+
+`tgo menu <id> -q pizza` filters the menu to matching items. Every command takes
+`--json` for scripting.
+
+### Examples
 
 ```sh
-tgo search burger                   # search by name / cuisine / dish
-tgo restaurants --open -n 30        # 30 open restaurants near your default location
-tgo restaurants --lat 41.11 --lng 29.02
-tgo menu 17346                      # menu + prices
-tgo menu 17346 --json | jq          # raw payload
+tgo restaurants -c Pizza --max-eta 30 --discount -s eta        # quick cheap pizza
+tgo restaurants -q köfte --min-rating 4.6 --open               # great köfte, open now
+tgo restaurants --flashsale -s rating -n 10                    # best flash-sale deals
+tgo cuisines                                                   # what's around
+tgo menu 226091 -q tavuk --json | jq '.sections[].products[]'  # script a menu
 ```
+
+## Auth
+
+- **Browsing (`restaurants`, `search`, `cuisines`, `menu`) needs no account.**
+- **Account data (`addresses`) needs a token.** Get it from a logged-in session:
+  1. Log in at <https://tgoyemek.com>.
+  2. DevTools → Network → any `api.tgoapis.com` request → copy the
+     `authorization: Bearer …` value (the JWT, without `Bearer `).
+  3. `tgo config token <JWT>`  (or `pbpaste | tgo config token`).
+
+The token is long-lived (~years). Config lives in `~/.config/tgoyemek/config.toml`
+(`chmod 600`); override per-call with `TGO_TOKEN`, `TGO_LAT`, `TGO_LNG`. **Your token
+is never committed** (gitignored).
+
+## Web view (novelty)
+
+`tgo serve` launches an optional single-screen browser dashboard over the same data —
+filter sliders, cuisine multi-select, sort, search, and a menu side-panel. It's a nice
+toy; the CLI is the product.
+
+```sh
+uv sync --extra web      # or: pip install 'tgoyemek[web]'
+tgo serve                # → http://127.0.0.1:8770
+```
+
+The browser can't call `api.tgoapis.com` directly (no CORS), so `serve` runs a thin
+FastAPI proxy that reuses the same client.
 
 ## How it works
 
 The consumer API is a set of bearer-authenticated JSON microservices under
 `api.tgoapis.com`, keyed by path prefix (`web-discovery-…`, `web-restaurant-…`,
-`web-user-…`, `web-checkout-…`). No request signing. See `src/tgoyemek/client.py`.
+`web-user-…`). No request signing. Notable quirks the client handles for you:
+
+- **Deep listing pagination** follows `links.next` but must re-append `latitude`/
+  `longitude` (the cursor drops them).
+- **Server-side sort/filter params are ignored**, so all faceting is done client-side
+  over a pooled nearby set (`tgoyemek/discovery.py`, shared by CLI and web).
+
+See `src/tgoyemek/client.py`.
 
 ## License
 
